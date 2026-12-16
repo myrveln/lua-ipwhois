@@ -713,12 +713,13 @@ local raw = {
   ZW = { "263", "Harare", "BW,MZ,ZA,ZM", "ZWL" },
 }
 local function flag_obj(cc)
-  local lower = string.lower(cc)
   local b1, b2 = string.byte(cc, 1, 2)
   local u1 = string.format("U+%X", 0x1F1E6 + (b1 - 65))
   local u2 = string.format("U+%X", 0x1F1E6 + (b2 - 65))
+  -- UTF-8 regional indicators share the first three bytes (LuaJIT has no utf8 module).
   return {
-    img = "flags/" .. lower .. ".svg",
+    emoji = string.char(0xF0, 0x9F, 0x87, 0xA6 + b1 - 65,
+                        0xF0, 0x9F, 0x87, 0xA6 + b2 - 65),
     emoji_unicode = u1 .. " " .. u2,
   }
 end

@@ -1,4 +1,5 @@
 local timetable = require "luatz.timetable"
+local countries = require "whois_countries"
 
 -- Supported MaxMind GeoLite2 locales + shorthand aliases
 local lang_map = {
@@ -50,6 +51,14 @@ end
 
 if fields and #fields > 512 then
     return bad_request("The fields parameter is too long")
+end
+
+local include_meta, meta_err = get_string_arg("meta")
+if meta_err then
+    return bad_request(meta_err)
+end
+if include_meta and include_meta ~= "0" and include_meta ~= "1" then
+    return bad_request("The meta parameter must be 0 or 1")
 end
 
 req_lang = req_lang and string.lower(req_lang) or "en"
@@ -123,6 +132,16 @@ local org_name = asn_res and asn_res.autonomous_system_organization or nil
 local cc = city_res.country and city_res.country.iso_code or nil
 local meta = (cc and countries[cc]) or {}
 local subdivision = city_res.subdivisions and city_res.subdivisions[1]
+local location = city_res.location
+local flag
+if meta.flag then
+    local base_url = ngx.var.whois_flag_base_url
+    flag = {
+        emoji = meta.flag.emoji,
+        emoji_unicode = meta.flag.emoji_unicode,
+        img = base_url and base_url ~= "" and base_url .. string.lower(cc) .. ".svg" or nil
+    }
+end
 
 local payload = {
     ip = target_ip,
@@ -135,21 +154,28 @@ local payload = {
     region = get_name(subdivision),
     region_code = subdivision and subdivision.iso_code or nil,
     city = get_name(city_res.city),
-    latitude = city_res.location and city_res.location.latitude or nil,
-    longitude = city_res.location and city_res.location.longitude or nil,
+    latitude = location and location.latitude or nil,
+    longitude = location and location.longitude or nil,
+    accuracy_radius = location and location.accuracy_radius or nil,
     is_eu = city_res.country and city_res.country.is_in_european_union or false,
     postal = city_res.postal and city_res.postal.code or nil,
     calling_code = meta.calling_code,
     capital = meta.capital,
     borders = meta.borders,
-    flag = meta.flag,
+    flag = flag,
     connection = {
         asn = asn_res and asn_res.autonomous_system_number or nil,
         org = org_name
     },
-    timezone = build_timezone(city_res.location and city_res.location.time_zone or nil),
+    timezone = build_timezone(location and location.time_zone or nil),
     currency = meta.currency
 }
+
+if include_meta == "1" then
+    payload.meta = {
+        source = "MaxMind GeoLite2"
+    }
+end
 
 -- Support "?fields=" filtering
 if fields then
