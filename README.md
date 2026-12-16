@@ -2,6 +2,10 @@
 
 An OpenResty endpoint that returns geolocation and network information for an IP address using MaxMind GeoLite2 databases.
 
+## Demo
+
+Try the [live IP address lookup](https://myrveln.se/whois) to look up an IPv4 or IPv6 address or check your own public IP.
+
 ## Files
 
 - `whois.lua` handles the request and builds the JSON response.
