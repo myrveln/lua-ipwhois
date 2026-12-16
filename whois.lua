@@ -14,8 +14,45 @@ local lang_map = {
     ["pt-br"] = "pt-BR"
 }
 
-local args = ngx.req.get_uri_args()
-local req_lang = args.lang and string.lower(args.lang) or "en"
+local args, args_err = ngx.req.get_uri_args(20)
+
+local function bad_request(message)
+    ngx.status = ngx.HTTP_BAD_REQUEST
+    ngx.say(cjson.encode({
+        success = false,
+        message = message
+    }))
+    return ngx.exit(ngx.HTTP_BAD_REQUEST)
+end
+
+if args_err == "truncated" then
+    return bad_request("Too many query parameters")
+end
+
+local function get_string_arg(name)
+    local value = args[name]
+    if value == nil then return nil end
+    if type(value) ~= "string" then
+        return nil, name .. " must be provided once as a string"
+    end
+    return value
+end
+
+local req_lang, lang_err = get_string_arg("lang")
+if lang_err then
+    return bad_request(lang_err)
+end
+
+local fields, fields_err = get_string_arg("fields")
+if fields_err then
+    return bad_request(fields_err)
+end
+
+if fields and #fields > 512 then
+    return bad_request("The fields parameter is too long")
+end
+
+req_lang = req_lang and string.lower(req_lang) or "en"
 local lang = lang_map[req_lang] or "en"
 
 -- Helper to pick requested language with English fallback
@@ -27,16 +64,15 @@ end
 local target_ip = string.match(ngx.var.uri, "^/[^/]+/([^/]+)")
 
 if not target_ip or target_ip == "" then
-    local xff = ngx.var.http_x_forwarded_for
-    if xff then
-        target_ip = string.match(xff, "([^,%s]+)")
-    else
-        target_ip = ngx.var.remote_addr
-    end
+    target_ip = ngx.var.remote_addr
+end
+
+if not target_ip or target_ip == "" then
+    return bad_request("No IP address was provided")
 end
 
 local city_res, err = geo.lookup(target_ip, nil, "city")
-local asn_res, _    = geo.lookup(target_ip, nil, "asn")
+local asn_res = geo.lookup(target_ip, nil, "asn")
 
 if not city_res then
     ngx.status = 400
@@ -83,19 +119,10 @@ local function build_timezone(tz_id)
     }
 end
 
-local function is_hosting(org)
-    if not org then return false end
-    local lower_org = string.lower(org)
-    local providers = { "amazon", "google", "microsoft", "digitalocean", "hetzner", "ovh", "linode", "vultr", "cloudflare" }
-    for _, p in ipairs(providers) do
-        if string.find(lower_org, p, 1, true) then return true end
-    end
-    return false
-end
-
 local org_name = asn_res and asn_res.autonomous_system_organization or nil
 local cc = city_res.country and city_res.country.iso_code or nil
 local meta = (cc and countries[cc]) or {}
+local subdivision = city_res.subdivisions and city_res.subdivisions[1]
 
 local payload = {
     ip = target_ip,
@@ -105,8 +132,8 @@ local payload = {
     continent_code = city_res.continent and city_res.continent.code or nil,
     country = get_name(city_res.country),
     country_code = cc,
-    region = city_res.subdivisions and get_name(city_res.subdivisions[1]) or nil,
-    region_code = city_res.subdivisions and city_res.subdivisions[1].iso_code or nil,
+    region = get_name(subdivision),
+    region_code = subdivision and subdivision.iso_code or nil,
     city = get_name(city_res.city),
     latitude = city_res.location and city_res.location.latitude or nil,
     longitude = city_res.location and city_res.location.longitude or nil,
@@ -118,23 +145,16 @@ local payload = {
     flag = meta.flag,
     connection = {
         asn = asn_res and asn_res.autonomous_system_number or nil,
-        org = org_name,
-        isp = org_name
+        org = org_name
     },
     timezone = build_timezone(city_res.location and city_res.location.time_zone or nil),
-    currency = meta.currency,
-    security = {
-        hosting = is_hosting(org_name),
-        proxy = false,
-        vpn = false,
-        tor = false
-    }
+    currency = meta.currency
 }
 
 -- Support "?fields=" filtering
-if args.fields then
+if fields then
     local filtered = {}
-    for field in string.gmatch(args.fields, "([^,]+)") do
+    for field in string.gmatch(fields, "([^,]+)") do
         if payload[field] ~= nil then
             filtered[field] = payload[field]
         end

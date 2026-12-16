@@ -34,6 +34,18 @@ GET /whois/8.8.8.8?fields=ip,country,country_code,city
 
 The `lang` parameter supports `en`, `ru`, `de`, `ja`, `zh`/`zh-cn`, `fr`, `es`, and `pt`/`pt-br`. The optional comma-separated `fields` parameter limits the top-level fields in the response.
 
-If the request path does not contain an IP address, the handler uses the first address in `X-Forwarded-For`, falling back to the remote address. Configure trusted-proxy handling appropriately before relying on forwarded client addresses.
+If the request path does not contain an IP address, the handler looks up the connection's remote address. The service does not trust `X-Forwarded-For` directly. If OpenResty is behind a reverse proxy, configure the Nginx real-IP module with only your trusted proxy addresses so `$remote_addr` contains the verified client address; never trust forwarded headers from arbitrary clients.
 
-The example rate limit is 100 requests per client IP per day. Adjust the limit and shared-dictionary name together in `whois_limit.lua` and `nginx-example.conf`.
+The example rate limit is 100 requests per remote IP per day. Configure real-IP handling as described above when operating behind a proxy. Adjust the limit and shared-dictionary name together in `whois_limit.lua` and `nginx-example.conf`.
+
+The response does not currently include proxy, VPN, Tor, or hosting classifications. Those require a reliable, maintained data source; organization-name heuristics and hard-coded `false` values would be misleading.
+
+The example disables Nginx access logging for the lookup location because request paths contain queried IP addresses. If you enable access logging, avoid logging the request URI and apply an appropriate retention policy.
+
+## Development checks
+
+Run the focused Lua handler tests from the repository root with:
+
+```sh
+lua tests/test_whois.lua
+```
