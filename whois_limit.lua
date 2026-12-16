@@ -1,6 +1,6 @@
 local limit_count = require "resty.limit.count"
 
-local lim, err = limit_count.new("vem_limit", 100, 86400)
+local lim, err = limit_count.new("whois_limit", 100, 86400)
 if not lim then
     ngx.log(ngx.ERR, "failed to instantiate resty.limit.count: ", err)
     return ngx.exit(500)

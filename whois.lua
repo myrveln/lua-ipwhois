@@ -24,7 +24,7 @@ local function get_name(node)
     return node.names[lang] or node.names.en
 end
 
-local target_ip = string.match(ngx.var.uri, "^/vem/([^/]+)")
+local target_ip = string.match(ngx.var.uri, "^/[^/]+/([^/]+)")
 
 if not target_ip or target_ip == "" then
     local xff = ngx.var.http_x_forwarded_for
