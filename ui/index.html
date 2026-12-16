@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Look up any public IPv4 or IPv6 address to see its approximate location, ASN, network organization, and time zone. Check your own IP or use the JSON API.">
+  <title>IP Whois — IP Address Lookup &amp; Geolocation</title>
+  {% if canonical_url and canonical_url ~= "" then %}
+  <link rel="canonical" href="{{ canonical_url }}">
+  {% end %}
+  <style>
+    :root {
+      color-scheme: light;
+      font: 16px/1.55 system-ui, sans-serif;
+      --ink: #142720;
+      --muted: #50625a;
+      --paper: #f4f8f4;
+      --line: #d5e2d9;
+      --accent: #116249;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--paper); }
+    a { color: var(--accent); }
+    a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible {
+      outline: 3px solid #248367;
+      outline-offset: 3px;
+    }
+    .shell { width: min(100% - 2rem, 68rem); margin-inline: auto; }
+    header .shell { padding-block: 1.2rem; }
+    header { border-bottom: 1px solid var(--line); }
+    .brand { color: var(--ink); text-decoration: none; font-weight: 700; }
+    .brand::before {
+      content: "";
+      display: inline-block;
+      width: .75rem;
+      height: .75rem;
+      margin-right: .55rem;
+      border: 2px solid var(--accent);
+      border-radius: 50%;
+      vertical-align: .02em;
+    }
+    main { padding-block: clamp(2.5rem, 7vw, 6rem); }
+    h1, h2, p { margin: 0; }
+    .kicker {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 800;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    h1 {
+      max-width: 19ch;
+      margin-block: .65rem 1rem;
+      font-size: clamp(2.8rem, 8vw, 5.5rem);
+      line-height: .99;
+      letter-spacing: -.065em;
+    }
+    .intro { max-width: 52ch; color: var(--muted); font-size: 1.1rem; }
+    .panel {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 1.25rem;
+      box-shadow: 0 .8rem 2.5rem #1427200c;
+      padding: clamp(1rem, 3.5vw, 2rem);
+      margin-top: 2rem;
+    }
+    form { display: grid; gap: .65rem; }
+    label { font-weight: 700; }
+    .controls { display: flex; flex-wrap: wrap; gap: .65rem; }
+    input, button { border: 1px solid var(--line); border-radius: .65rem; font: inherit; padding: .65rem .9rem; }
+    input { flex: 1 1 17rem; min-width: 0; color: var(--ink); }
+    button { color: white; background: var(--accent); border-color: var(--accent); font-weight: 700; cursor: pointer; }
+    button.secondary { color: var(--accent); background: #fff; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .hint, .status, .attribution { color: var(--muted); font-size: .9rem; }
+    .status:not(:empty) { margin-top: 1rem; }
+    .status[data-error] { color: #922d21; }
+    dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: 1.25rem 0; }
+    dl > div { background: var(--paper); border-radius: .65rem; padding: .85rem; }
+    dt { color: var(--muted); font-size: .85rem; }
+    dd { margin: .2rem 0 0; font-weight: 700; overflow-wrap: anywhere; }
+    details { margin-top: 1rem; }
+    summary { width: fit-content; cursor: pointer; font-weight: 700; }
+    pre { overflow: auto; padding: 1rem; background: #173029; color: #edf9f2; border-radius: .65rem; }
+    #json { max-height: 24rem; }
+    .docs { margin-top: 3.5rem; }
+    .docs p { margin-block: .6rem; max-width: 72ch; }
+    li + li { margin-top: .35rem; }
+    @media (max-width: 42rem) {
+      dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 26rem) {
+      dl { grid-template-columns: 1fr; }
+      .controls button { flex: 1 1 auto; }
+    }
+  </style>
+  <script src="/ip-lookup.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="shell">
+      <a class="brand" href="#">IP Whois</a>
+    </div>
+  </header>
+  <main class="shell">
+    <section id="tools" aria-labelledby="tools-title">
+      <p class="kicker">IPv4 &amp; IPv6 lookup</p>
+      <h1 id="tools-title">IP geolocation &amp; ASN lookup</h1>
+      <p class="intro">Look up a public IPv4 or IPv6 address to find its approximate location, time zone, and autonomous system number (ASN). Or check your own public IP.</p>
+      <div class="panel">
+        <form id="lookup" action="{{ api_path }}" method="get" data-api="{{ api_path }}">
+          <label for="ip">IP address</label>
+          <div class="controls">
+            <input id="ip" placeholder="e.g. 8.8.8.8 or 2606:4700::1111" maxlength="45" aria-describedby="lookup-hint" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button type="submit">Look up</button>
+            <button type="button" class="secondary" id="my-ip">Use my IP</button>
+          </div>
+          <p id="lookup-hint" class="hint">Enter an address or choose “Use my IP”.</p>
+        </form>
+        <noscript><p>Interactive lookup requires JavaScript. You can still <a href="{{ api_path }}">look up your IP as JSON</a>.</p></noscript>
+        <p id="status" class="status" role="status"></p>
+        <section id="result" aria-label="Lookup result" hidden>
+          <dl>
+            <div><dt>IP address</dt><dd id="result-ip"></dd></div>
+            <div><dt>Location</dt><dd id="result-location"></dd></div>
+            <div><dt>Network</dt><dd id="result-network"></dd></div>
+            <div><dt>Time zone</dt><dd id="result-timezone"></dd></div>
+            <div><dt>Accuracy radius</dt><dd id="result-accuracy"></dd></div>
+            <div><dt>Currency</dt><dd id="result-currency"></dd></div>
+          </dl>
+          <details>
+            <summary>Raw JSON</summary>
+            <pre id="json"></pre>
+          </details>
+        </section>
+      </div>
+    </section>
+    <section id="docs" class="docs" aria-labelledby="docs-title">
+      <p class="kicker">Developer reference</p>
+      <h2 id="docs-title">API docs</h2>
+      <p>Use <code>GET {{ api_path }}/&lt;ip&gt;</code> for an IPv4 or IPv6 lookup, or omit the address to look up the caller's IP. The endpoint returns JSON.</p>
+      <pre><code>GET {{ api_path }}
+GET {{ api_path }}/8.8.8.8?lang=de
+GET {{ api_path }}/2606:4700::1111?meta=1&amp;fields=ip,country,accuracy_radius,meta</code></pre>
+      <ul>
+        <li><code>lang</code> selects localized names when available: <code>en</code>, <code>ru</code>, <code>de</code>, <code>ja</code>, <code>zh</code>, <code>fr</code>, <code>es</code>, or <code>pt</code>.</li>
+        <li><code>fields</code> takes a comma-separated list of top-level fields.</li>
+        <li><code>meta=1</code> includes the database source. Include <code>meta</code> if you also filter fields.</li>
+      </ul>
+      <p>Locations are estimates, not exact positions. Some fields may be missing. <code>connection.org</code> names the ASN organization, which may not be the visitor's ISP.</p>
+      <p>Unlike a traditional WHOIS lookup, this tool does not return domain registrations or IP allocation records.</p>
+      <p>The default limit is 100 lookups per client IP per day. Invalid requests return <code>400</code>; exceeding the limit returns <code>429</code>.</p>
+      <p class="attribution">This product includes GeoLite Data created by MaxMind, available from <a href="https://www.maxmind.com/">maxmind.com</a>.</p>
+    </section>
+  </main>
+</body>
+</html>

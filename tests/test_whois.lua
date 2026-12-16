@@ -21,7 +21,8 @@ local function run_whois(options)
         var = {
             uri = options.uri or "/whois",
             remote_addr = options.remote_addr,
-            http_x_forwarded_for = options.forwarded_for
+            http_x_forwarded_for = options.forwarded_for,
+            whois_flag_base_url = options.flag_base_url
         },
         status = 200,
         say = function(value) response = value end,
@@ -39,7 +40,6 @@ local function run_whois(options)
         end
     }
     tz_db = {}
-    countries = {}
 
     dofile("whois.lua")
     return response, looked_up_ip, ngx.status
@@ -61,6 +61,12 @@ local response, looked_up_ip, status = run_whois({
 assert(status == 200)
 assert(looked_up_ip == "198.51.100.10")
 assert(response.ip == "198.51.100.10")
+assert(response.calling_code == "1")
+assert(response.flag.emoji == "\240\159\135\186\240\159\135\184")
+assert(response.flag.emoji_unicode == "U+1F1FA U+1F1F8")
+assert(response.flag.img == nil)
+assert(response.meta == nil and response.accuracy_radius == nil)
+assert(_G.countries == nil)
 assert(response.region == nil and response.region_code == nil)
 assert(response.security == nil)
 assert(response.connection.isp == nil)
@@ -72,6 +78,25 @@ response, looked_up_ip, status = run_whois({
 })
 assert(status == 200)
 assert(looked_up_ip == "203.0.113.8")
+
+response, _, status = run_whois({
+    remote_addr = "198.51.100.10",
+    city = { country = city.country, location = { accuracy_radius = 25 } },
+    asn = { autonomous_system_number = 64500, autonomous_system_organization = "Example ASN" },
+    args = { meta = "1", fields = "accuracy_radius,flag,connection,meta" },
+    flag_base_url = "/flags/"
+})
+assert(status == 200 and response.ip == nil)
+assert(response.accuracy_radius == 25 and response.flag.img == "/flags/us.svg")
+assert(response.connection.org == "Example ASN")
+assert(response.connection.isp == nil and response.connection.domain == nil)
+assert(response.meta.source == "MaxMind GeoLite2")
+
+response, looked_up_ip, status = run_whois({
+    remote_addr = "198.51.100.10",
+    args = { meta = "yes" }
+})
+assert(status == 400 and not response.success and looked_up_ip == nil)
 
 response, looked_up_ip, status = run_whois({
     remote_addr = "198.51.100.10",
