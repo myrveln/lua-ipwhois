@@ -1,0 +1,30 @@
+name: Lua tests
+
+on:
+  pull_request:
+    branches:
+      - master
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Lua 5.4
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes lua5.4
+
+      - name: Check Lua syntax
+        run: luac5.4 -p whois.lua whois_limit.lua whois_countries.lua tests/test_whois.lua
+
+      - name: Run handler tests
+        run: lua5.4 tests/test_whois.lua

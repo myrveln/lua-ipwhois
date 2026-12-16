@@ -7,10 +7,6 @@ if not lim then
 end
 
 local client_ip = ngx.var.remote_addr
-local xff = ngx.var.http_x_forwarded_for
-if xff then
-    client_ip = string.match(xff, "([^,%s]+)") or client_ip
-end
 
 local delay, remaining = lim:incoming(client_ip, true)
 
